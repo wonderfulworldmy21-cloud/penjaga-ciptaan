@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penjaga Ciptaan · Misi Sungai Kita</title>
+
+<!-- ============================================================
+     PENGATURAN GURU: cukup ubah SATU baris API_URL di bawah ini.
+     Tempel URL aplikasi web Apps Script yang berakhiran /exec
+     di antara tanda kutip, lalu Commit changes.
+     Jangan menulis PIN guru di berkas ini (repository bersifat publik).
+     ============================================================ -->
+<script>
+const API_URL = 'TEMPEL_URL_EXEC_DI_SINI';
+</script>
+
+<meta name="description" content="Game Biologi MA: membaca kesehatan sungai dari bioindikator, terintegrasi Panca Cinta dan Ekoteologi.">
+<meta property="og:title" content="Penjaga Ciptaan · Misi Sungai Kita">
+<meta property="og:description" content="Game Biologi MA tentang ekosistem sungai dan bioindikator.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+<style>
+  :root{
+    --teal:#547D79; --dark:#2F5652; --pale:#E6F0EE; --orange:#E38626; --blue:#4758A6; --green:#519061; --red:#C2454D;
+    --ink:#1F2A2E; --gray:#6B7280; --line:#D9E3E1; --bg:#F4F8F7; --card:#FFFFFF; --gold:#F2B233;
+    --r:14px; --sh:0 6px 20px rgba(31,58,55,.10);
+    --fs:clamp(14px, .55vw + 9px, 17px);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;font-size:var(--fs);color:var(--ink);background:var(--bg);display:flex;flex-direction:column;min-height:100vh}
+  button{font:inherit;cursor:pointer}
+  .hidden{display:none!important}
+
+  /* ---------- HUD */
+  header.hud{display:flex;align-items:center;gap:14px;padding:10px clamp(12px,2vw,28px);background:var(--dark);color:#fff;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 200px}
+  .brand .logo{width:40px;height:40px;border-radius:12px;background:#fff2;display:grid;place-items:center;font-size:22px;flex:none}
+  .brand b{display:block;font-size:1.05em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand small{opacity:.8;font-size:.78em}
+  .stat{display:flex;align-items:center;gap:8px;background:#ffffff1a;border-radius:999px;padding:6px 12px;font-weight:600;white-space:nowrap}
+  .xpbar{width:clamp(80px,9vw,140px);height:8px;border-radius:9px;background:#ffffff33;overflow:hidden}
+  .xpbar i{display:block;height:100%;background:var(--gold);width:0;transition:width .6s}
+  .hearts span{font-size:1.05em;filter:grayscale(0);transition:.3s}
+  .hearts span.off{filter:grayscale(1);opacity:.35}
+  .hud .btn-ghost{background:#ffffff1f;border:0;color:#fff;border-radius:999px;padding:7px 13px}
+  .hud .btn-ghost:hover{background:#ffffff33}
+
+  /* ---------- step map */
+  nav.steps{display:flex;gap:6px;padding:10px clamp(12px,2vw,28px);background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+  .step{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--gray);white-space:nowrap;font-size:.9em}
+  .step .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--pale);color:var(--dark);font-weight:700;font-size:.85em}
+  .step.done{border-color:var(--green);color:var(--green)} .step.done .n{background:var(--green);color:#fff}
+  .step.now{border-color:var(--orange);color:var(--ink);font-weight:600;box-shadow:0 0 0 3px #E386262a} .step.now .n{background:var(--orange);color:#fff}
+  .step:disabled{cursor:not-allowed;opacity:.65}
+
+  /* ---------- layout */
+  main{flex:1;padding:clamp(12px,1.6vw,24px) clamp(12px,2vw,28px);overflow:auto}
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px);gap:clamp(12px,1.4vw,22px);align-items:start;max-width:1600px;margin:0 auto}
+  .card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:clamp(14px,1.4vw,22px)}
+  .kicker{color:var(--orange);font-weight:700;font-size:.78em;letter-spacing:.06em;text-transform:uppercase}
+  h1{font-size:clamp(1.35em,1.6vw + .6em,2.1em);margin:.15em 0 .35em;color:var(--dark);line-height:1.15}
+  h2{font-size:1.2em;margin:.2em 0 .5em;color:var(--dark)}
+  p{line-height:1.5;margin:.4em 0}
+  .muted{color:var(--gray)} .small{font-size:.86em}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{border:0;border-radius:11px;padding:10px 18px;font-weight:600;background:var(--teal);color:#fff;transition:.15s}
+  .btn:hover{filter:brightness(1.07);transform:translateY(-1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .btn.orange{background:var(--orange)} .btn.blue{background:var(--blue)} .btn.line{background:#fff;color:var(--dark);border:1.5px solid var(--line)}
+  .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:.82em;font-weight:600;background:var(--pale);color:var(--dark)}
+
+  /* ---------- guide panel */
+  aside .guide{display:flex;gap:12px;align-items:flex-start}
+  .avatar{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#DCEFEA,#F9E3EE);display:grid;place-items:center;font-size:32px;flex:none;border:3px solid #fff;box-shadow:var(--sh)}
+  .bubble{background:var(--pale);border-radius:4px 14px 14px 14px;padding:10px 12px;line-height:1.45;font-size:.93em}
+  .bubble b{color:var(--dark)}
+  aside .card+ .card{margin-top:14px}
+  .tp{font-size:.85em;border-left:0;background:#FFF6EA;border-radius:10px;padding:8px 10px;margin-top:8px}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .badge{display:flex;align-items:center;gap:6px;border-radius:999px;padding:5px 10px;font-size:.8em;background:#f1f3f3;color:#9aa;font-weight:600}
+  .badge.on{background:#FDEDEE;color:var(--red)}
+  .badge.on.g{background:#EAF5EC;color:var(--green)} .badge.on.b{background:#E8EBF6;color:var(--blue)}
+
+  /* ---------- start */
+  .hero{display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(14px,2vw,30px);align-items:center}
+  .hero .art{font-size:clamp(70px,8vw,120px);text-align:center;line-height:1.1}
+  label.f{display:block;font-weight:600;font-size:.9em;margin:10px 0 4px}
+  input[type=text],input[type=password],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px #547D7922}
+  .mapmini{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
+  .mapmini div{background:var(--pale);border-radius:10px;padding:8px;text-align:center;font-size:.8em}
+  .mapmini div b{display:block;font-size:1.5em}
+
+  /* ---------- mission 1: sorting */
+  .pool{display:flex;flex-wrap:wrap;gap:10px;min-height:70px;padding:10px;border:2px dashed var(--line);border-radius:12px;background:#FAFCFB}
+  .org{display:flex;gap:8px;align-items:flex-start;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;width:clamp(200px,15vw,250px);cursor:pointer;user-select:none;transition:.15s}
+  .org:hover{border-color:var(--teal)} .org.sel{border-color:var(--orange);box-shadow:0 0 0 3px #E386263a}
+  .org .em{font-size:1.7em;line-height:1}
+  .org b{font-size:.9em;display:block} .org small{font-size:.76em;color:var(--gray);line-height:1.35;display:block}
+  .org.ok{border-color:var(--green);background:#F1F9F2;cursor:default} .org.bad{animation:shake .4s;border-color:var(--red)}
+  @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .bins{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+  .bin{border-radius:12px;padding:10px;min-height:150px;border:2px solid transparent;transition:.15s}
+  .bin h3{margin:0 0 8px;font-size:.95em} .bin .org{width:100%}
+  .bin.s{background:#EAF5EC;border-color:#BFE0C5} .bin.m{background:#FFF6E3;border-color:#F3DDA9} .bin.t{background:#FBE9EA;border-color:#EFC3C6}
+  .bin.hot{box-shadow:0 0 0 3px var(--orange) inset}
+
+  .pilihHP{display:none;gap:6px;margin-top:8px} /* tombol cepat, hanya di HP */
+  .pilihHP button{flex:1;border:0;border-radius:8px;padding:8px 6px;font-size:.82em;font-weight:600;background:var(--teal);color:#fff}
+
+  /* ---------- mission 2: river */
+  .river{width:100%;height:auto;display:block;border-radius:12px;background:#EAF3EF}
+  .sites{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .site{border-radius:12px;padding:12px;border:1.5px solid var(--line);background:#fff}
+  .site h3{margin:0 0 6px;font-size:1em}
+  .catch{display:flex;flex-wrap:wrap;gap:4px;min-height:34px;margin-top:8px}
+  .catch span{animation:pop .35s ease-out both;font-size:1.25em}
+  @keyframes pop{from{transform:scale(0) translateY(10px);opacity:0}to{transform:none;opacity:1}}
+  table.data{width:100%;border-collapse:collapse;font-size:.88em;margin-top:10px}
+  table.data th,table.data td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+  table.data th{background:var(--pale);color:var(--dark)} table.data td.n{text-align:center;font-weight:600}
+  .qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+  .qgrid .q{background:var(--bg);border-radius:10px;padding:10px}
+
+  /* ---------- mission 3: questions */
+  .opt{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:10px 12px;margin:7px 0;line-height:1.4}
+  .opt:hover{border-color:var(--teal)} .opt.sel{border-color:var(--orange);background:#FFF8EF}
+  .opt.ok{border-color:var(--green);background:#F1F9F2} .opt.no{border-color:var(--red);background:#FDF1F2}
+  table.bs{width:100%;border-collapse:collapse} table.bs td,table.bs th{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:6px 10px;font-size:.85em}
+  .seg button.on{background:var(--teal);color:#fff}
+  .fb{border-radius:11px;padding:10px 12px;margin-top:10px;line-height:1.45;font-size:.93em}
+  .fb.ok{background:#EAF5EC;color:#245A31} .fb.no{background:#FDEDEE;color:#7C2229} .fb.info{background:#E8EBF6;color:#27306A}
+  .qnav{display:flex;gap:6px;margin-bottom:8px}
+  .qnav span{flex:1;height:6px;border-radius:6px;background:var(--line)} .qnav span.on{background:var(--orange)} .qnav span.done{background:var(--green)}
+
+  /* ---------- mission 4: plan */
+  .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .act{border:1.5px solid var(--line);border-radius:12px;padding:10px;background:#fff;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:118px}
+  .act .top{display:flex;justify-content:space-between;align-items:center}
+  .act .em{font-size:1.5em} .act b{font-size:.9em;line-height:1.25} .act small{color:var(--gray);font-size:.78em;line-height:1.35}
+  .act .cost{background:var(--pale);color:var(--dark);border-radius:999px;padding:2px 8px;font-size:.78em;font-weight:700}
+  .act.on{border-color:var(--orange);background:#FFF8EF;box-shadow:0 0 0 3px #E386262a}
+  .budget{display:flex;gap:4px}
+  .budget i{width:18px;height:18px;border-radius:5px;background:var(--orange)} .budget i.used{background:var(--line)}
+  .simwrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;margin-top:12px;align-items:start}
+  svg.chart{width:100%;height:auto;background:#fff;border-radius:12px;border:1px solid var(--line)}
+  .meter{height:12px;border-radius:9px;background:var(--line);overflow:hidden} .meter i{display:block;height:100%;transition:width .5s}
+  .kv{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:.86em}
+
+  /* ---------- boss */
+  .boss{display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#2F5652,#3E6B66);color:#fff;border-radius:12px;padding:12px 14px}
+  .boss .em{font-size:2.2em}
+  .hp{flex:1} .hp .meter{background:#ffffff30} .hp .meter i{background:var(--gold)}
+  .cer{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}
+  .chk{display:flex;gap:8px;align-items:flex-start;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;cursor:pointer;background:#fff;line-height:1.4;font-size:.92em}
+  .chk input{margin-top:3px;accent-color:var(--teal)}
+  .chk.on{border-color:var(--orange);background:#FFF8EF}
+  .script{background:#FFFDF6;border:1.5px dashed #E9CF94;border-radius:12px;padding:12px 14px;line-height:1.55;font-size:.95em}
+
+  /* ---------- end */
+  .cert{text-align:center;background:linear-gradient(160deg,#fff,#F3FAF8);border:2px solid var(--pale)}
+  .cert .big{font-size:clamp(2em,3vw,3em);font-weight:800;color:var(--orange)}
+  .board{display:grid;gap:8px;margin-top:8px}
+  .board .t{display:grid;grid-template-columns:120px 1fr 70px;gap:10px;align-items:center;font-size:.88em}
+  .board .t .meter i{background:var(--teal)}
+
+  /* ---------- modal & toast */
+  .modal{position:fixed;inset:0;background:#1F2A2E88;display:grid;place-items:center;z-index:50;padding:16px}
+  .modal .card{max-width:min(860px,96vw);max-height:90vh;overflow:auto;width:100%}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);background:var(--dark);color:#fff;padding:10px 18px;border-radius:999px;opacity:0;transition:.35s;z-index:60;font-weight:600;box-shadow:var(--sh)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  footer{padding:8px clamp(12px,2vw,28px);font-size:.78em;color:var(--gray);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);background:#fff}
+  #status{white-space:nowrap}
+  footer button{background:none;border:0;color:var(--teal);text-decoration:underline;padding:0}
+
+  /* ---------- responsive: laptop & layar sempit */
+  @media (max-width:1520px){ .hud .lbl{display:none} .xpbar{width:80px} .brand small{display:none} }
+  @media (max-width:1180px){ .acts{grid-template-columns:repeat(2,1fr)} .simwrap{grid-template-columns:1fr} }
+  @media (max-width:1000px){ .stage{grid-template-columns:1fr} .hero{grid-template-columns:1fr} .hero .art{display:none} .qgrid{grid-template-columns:1fr} .cer{grid-template-columns:1fr} }
+  @media (max-width:700px){ .bins{grid-template-columns:1fr} .sites{grid-template-columns:1fr} .acts{grid-template-columns:1fr} .mapmini{grid-template-columns:repeat(3,1fr)} .org{width:100%} }
+  @media (max-height:820px) and (min-width:1001px){
+    header.hud{padding-top:6px;padding-bottom:6px} .brand .logo{width:34px;height:34px}
+    nav.steps{padding-top:6px;padding-bottom:6px} .step{padding:5px 10px}
+    main{padding-top:10px} .card{padding:13px 16px} h1{margin-bottom:.2em}
+    .bin{min-height:120px} .act{min-height:104px;padding:8px}
+  }
+  .brand>div:last-child{min-width:0}
+  @media (max-width:700px){ /* HP */
+    header.hud{gap:6px 8px;padding:8px 12px} .brand{flex:1 1 60%} .brand .logo{width:32px;height:32px;font-size:18px}
+    .stat{padding:4px 9px;font-size:.86em} .hud .btn-ghost{padding:4px 9px} #hudRank,.xpbar{display:none}
+    nav.steps{padding:7px 12px} .step{padding:5px 10px} .act{min-height:0} footer>span:first-child{display:none}
+    .board .t{grid-template-columns:90px 1fr 62px}
+    .pilihHP{display:flex}\n    .modal table.data{display:block;overflow-x:auto}
+  }
+  @media print{ header.hud,nav.steps,footer,aside,.noprint{display:none!important} body{background:#fff} .card{box-shadow:none} }
+</style>
+</head>
+<body>
+
+<header class="hud">
+  <div class="brand"><div class="logo">🌿</div><div><b id="judul">Penjaga Ciptaan: Misi Sungai Kita</b><small id="subjudul">Biologi MA · Ekosistem & Bioindikator</small></div></div>
+  <div class="stat" title="Tim dan kelas">👥 <span id="hudTim">Belum masuk</span></div>
+  <div class="stat" title="XP diperoleh dari bukti belajar">⭐ <span id="hudXp">0</span> XP <div class="xpbar"><i id="xpFill"></i></div> <span id="hudRank" class="small">Pengamat</span></div>
+  <div class="stat hearts" title="Nyawa di misi ini. Habis? Istirahat sejenak, baca Buku Lapangan, lalu coba lagi."><span>💚</span><span>💚</span><span>💚</span></div>
+  <button class="btn-ghost" onclick="openBuku()" title="Buku Lapangan">📗 <span class="lbl">Buku Lapangan</span></button>
+  <button class="btn-ghost" onclick="openPapan()" title="Papan Progres">📊 <span class="lbl">Papan Progres</span></button>
+</header>
+
+<nav class="steps" id="steps"></nav>
+
+<main><div class="stage">
+  <section id="screen"></section>
+  <aside>
+    <div class="card">
+      <div class="guide"><div class="avatar" aria-hidden="true">🧕</div>
+        <div><b>Kak Aisyah</b> <span class="muted small">· pemandu lapangan</span><div class="bubble" id="bubble">Assalamu'alaikum! Siap menjadi penjaga sungai?</div></div></div>
+      <div class="tp" id="tpBox"></div>
+    </div>
+    <div class="card">
+      <b>Lencana Panca Cinta</b> <span class="muted small">(apresiasi bukti belajar)</span>
+      <div class="badges" id="badges"></div>
+      <p class="small muted" style="margin-top:8px">XP hanya untuk bukti belajar. Sikap dan ibadah tidak diberi poin; kebaikanmu cukup diapresiasi, bukan dihitung.</p>
+    </div>
+  </aside>
+</div></main>
+
+<footer>
+  <span>Pelatihan MGMP Biologi MA DIY 2026 · BDK Semarang · Data sungai bersifat ilustratif</span>
+  <span><button id="status" onclick="kirimAntrean(true)" title="Status sambungan ke server"></button> · <button onclick="openGuru()">Panel Guru</button></span>
+</footer>
+
+<div class="modal hidden" id="modal" onclick="if(event.target===this)closeModal()"><div class="card" id="modalBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   DATA PEMBELAJARAN (ubah di sini untuk topik lain)
+   ============================================================ */
+const MISI = [
+  {id:0, nama:'Mulai', ikon:'🚩'},
+  {id:1, nama:'Pengamat', ikon:'🔎', xp:50, tp:'Mengelompokkan makroinvertebrata berdasarkan adaptasi pernapasan dan kepekaannya terhadap pencemaran.'},
+  {id:2, nama:'Peneliti', ikon:'🧪', xp:50, tp:'Melakukan sampling di dua titik dan mengolah data jumlah taksa serta persentase kelompok sensitif.'},
+  {id:3, nama:'Analis', ikon:'📈', xp:60, tp:'Menganalisis dan mengevaluasi kesimpulan tentang kualitas air berdasarkan data bioindikator (C4–C5).'},
+  {id:4, nama:'Khalifah', ikon:'🌱', xp:60, tp:'Merancang aksi pemulihan sungai berbasis data dan menguji dampaknya (C6).'},
+  {id:5, nama:'Musyawarah', ikon:'🏛️', xp:80, tp:'Menyusun argumen klaim–bukti–penalaran untuk rekomendasi kepada forum warga.'},
+  {id:6, nama:'Refleksi', ikon:'💭'}
+];
+const MAX_XP = 300;
+const RANKS = [[0,'Pengamat'],[60,'Peneliti'],[130,'Analis'],[200,'Khalifah'],[270,'Penjaga Ciptaan']];
+
+const ORG = [
+  {id:'eph', nama:'Nimfa lalat sehari (Ephemeroptera)', em:'🦟', ciri:'Insang tipis seperti lembaran di sisi perut; hidup di bawah batu berarus deras yang kaya oksigen.', kat:'s'},
+  {id:'tri', nama:'Larva Trichoptera', em:'🐛', ciri:'Membangun rumah dari butiran kerikil; insang halus; hanya bertahan di air jernih kaya oksigen.', kat:'s'},
+  {id:'ple', nama:'Nimfa lalat batu (Plecoptera)', em:'🦗', ciri:'Insang di pangkal kaki; membutuhkan arus deras dan oksigen terlarut tinggi.', kat:'s'},
+  {id:'odo', nama:'Nimfa capung (Odonata)', em:'🐉', ciri:'Bernapas dengan insang di dalam saluran ujung perut; masih bertahan saat oksigen agak berkurang.', kat:'m'},
+  {id:'kum', nama:'Kumbang air', em:'🪲', ciri:'Membawa gelembung udara dari permukaan sebagai cadangan napas.', kat:'m'},
+  {id:'udg', nama:'Udang air tawar', em:'🦐', ciri:'Insang di bawah karapas; tidak tahan pencemaran berat.', kat:'m'},
+  {id:'sip', nama:'Siput air', em:'🐌', ciri:'Sebagian mengambil udara dari permukaan dengan rongga mantel seperti paru-paru.', kat:'t'},
+  {id:'lin', nama:'Lintah', em:'🩸', ciri:'Menyerap oksigen lewat kulit; tahan di air yang kaya bahan organik.', kat:'t'},
+  {id:'chi', nama:'Larva Chironomus merah', em:'🪱', ciri:'Berwarna merah karena hemoglobin yang tetap mengikat oksigen saat kadarnya rendah.', kat:'t'},
+  {id:'tub', nama:'Cacing Tubifex', em:'〰️', ciri:'Hidup di lumpur kaya bahan organik; punya hemoglobin dan menggoyangkan tubuh untuk mendapat oksigen.', kat:'t'}
+];
+const BINS = {s:'Sensitif (butuh O₂ tinggi)', m:'Sedang', t:'Toleran (tahan O₂ rendah)'};
+
+// data sampling ilustratif (3 menit/titik). Jumlah per kelompok [titik A, titik B]
+const SAMPEL = [
+  ['odo','Nimfa capung',14,0],['eph','Nimfa lalat sehari',11,0],['tri','Larva Trichoptera',8,0],['kum','Kumbang air',6,0],
+  ['udg','Udang air tawar',5,0],['sip','Siput air',4,3],['chi','Larva Chironomus merah',3,25],['tub','Cacing Tubifex',2,41],['lin','Lintah',1,0]
+];
+
+const AKSI = [
+  {id:'a1', em:'♻️', nama:'Bank sampah RW', ket:'Warga menabung sampah plastik setiap pekan.', cost:3},
+  {id:'a2', em:'🪣', nama:'Komposter & biopori rumah', ket:'Sisa makanan diolah di rumah, tidak dibuang ke saluran.', cost:2},
+  {id:'a3', em:'🧱', nama:'Saringan limbah komunal', ket:'Bak penyaring sederhana di ujung saluran rumah tangga.', cost:4},
+  {id:'a4', em:'🌳', nama:'Tanam vegetasi tepi sungai', ket:'Akar menahan tanah, daun meneduhi, habitat bertambah.', cost:2},
+  {id:'a5', em:'📣', nama:'Sosialisasi & jadwal kerja bakti', ket:'Mengajak warga terlibat rutin setiap bulan.', cost:2},
+  {id:'a6', em:'🧤', nama:'Kerja bakti angkat sampah sekali', ket:'Sungai bersih dalam sehari.', cost:1},
+  {id:'a7', em:'🐟', nama:'Tebar benih ikan nila', ket:'Menambah ikan di sungai agar ramai kembali.', cost:2},
+  {id:'a8', em:'🧴', nama:'Tuang kaporit ke sungai', ket:'Membunuh kuman agar air cepat jernih.', cost:1}
+];
+const BUDGET = 10;
+
+/* ============================================================
+   STATE & PENYIMPANAN
+   ============================================================ */
+let CFG = {judul:'Penjaga Ciptaan: Misi Sungai Kita', madrasah:'', kelas:['X-1','X-2','X-3','X-4'], targetTaksa:7};
+let S = freshState();
+function freshState(){ return {tim:'', kelas:'', xp:0, now:0, done:{}, skor:{}, coba:{}, nyawa:3, plan:[], m1:{}, m2:{sweep:{A:0,B:0}, dilepas:false, jawab:{}}, m3:{i:0, hasil:{}}, m4:{last:null}, m5:{}, refl:false}; }
+function saveLocal(){ try{ localStorage.setItem('penjaga_ciptaan', JSON.stringify(S)); }catch(e){} }
+function loadLocal(){ try{ const t = localStorage.getItem('penjaga_ciptaan'); if(t) return JSON.parse(t); }catch(e){} return null; }
+
+/* ---------- sambungan ke Apps Script (Code.gs) ----------
+   Dikirim sebagai teks biasa agar peramban tidak melakukan pemeriksaan awal CORS (preflight),
+   yang tidak dilayani oleh Apps Script. Isi permintaan tetap JSON. */
+const URL_API = API_URL.trim();
+const ONLINE = /^https:\/\/script\.google\.com\/.+\/exec$/.test(URL_API);
+const URL_KELIRU = !ONLINE && URL_API !== '' && URL_API !== 'TEMPEL_URL_EXEC_DI_SINI';
+async function api(fn, ...args){
+  if (!ONLINE) return mock(fn, args);
+  const batas = new AbortController(); const jam = setTimeout(()=>batas.abort(), 30000);
+  let r;
+  try{
+    const res = await fetch(URL_API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({aksi:fn, args}), signal:batas.signal});
+    r = JSON.parse(await res.text());
+  }catch(e){
+    const err = new Error('Server belum dapat dihubungi. Periksa internet; bila tetap gagal, pastikan akses deployment "Siapa saja".'); err.ulang = true; throw err;
+  }finally{ clearTimeout(jam); }
+  if (!r.ok){ const err = new Error(r.pesan || 'Terjadi kesalahan di server.'); err.ulang = !!r.ulang; throw err; }
+  return r.data;
+}
+
+/* ---------- antrean kirim: progres tidak hilang saat internet putus ---------- */
+let antrean = []; try{ antrean = JSON.parse(localStorage.getItem('penjaga_antrean')||'[]'); }catch(e){}
+let sedangKirim = false, jamUlang = null, putus = false;
+function simpanAntrean(){ try{ localStorage.setItem('penjaga_antrean', JSON.stringify(antrean)); }catch(e){} }
+function kirim(fn, data){
+  data.id = Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+  antrean.push({fn, data}); simpanAntrean(); kirimAntrean();
+}
+async function kirimAntrean(manual){
+  if (sedangKirim) return;
+  if (manual && !antrean.length) toast(ONLINE ? (putus?'Mencoba menyambung…':'Semua data sudah terkirim ✔') : 'Mode pratinjau: API_URL belum diisi');
+  clearTimeout(jamUlang); sedangKirim = true; let terkirim = 0;
+  while (antrean.length){
+    status();
+    const x = antrean[0];
+    try{ await api(x.fn, x.data); putus = false; terkirim++; }
+    catch(e){
+      if (e.ulang){ putus = true; jamUlang = setTimeout(kirimAntrean, 20000); break; }
+      toast('Tidak tersimpan: ' + e.message);
+    }
+    antrean.shift(); simpanAntrean();
+  }
+  sedangKirim = false; status();
+  if (terkirim) toast(ONLINE ? 'Progres tersimpan ✔' : 'Mode pratinjau: tersimpan di peramban');
+  else if (putus && antrean.length) toast('Internet terputus. Progres aman, dikirim otomatis nanti.');
+}
+function status(){
+  $('#status').textContent = URL_KELIRU ? '🔴 API_URL keliru (harus berakhiran /exec)' : !ONLINE ? '⚪ Mode pratinjau'
+    : sedangKirim && antrean.length ? '🔵 Mengirim…' : antrean.length ? `🟡 ${antrean.length} data menunggu dikirim` : putus ? '🟡 Server belum tersambung' : '🟢 Tersambung';
+}
+window.addEventListener('online', ()=>kirimAntrean());
+// mode pratinjau (API_URL belum diisi): data disimpan di peramban saja
+function mock(fn, a){
+  let db; try{ db = JSON.parse(localStorage.getItem('penjaga_db')||'[]'); }catch(e){ db=[]; }
+  const put = () => { try{ localStorage.setItem('penjaga_db', JSON.stringify(db)); }catch(e){} };
+  const papan = (k) => {
+    const m = {}; [{tim:'Tim Capung',misi:{1:50,2:40}},{tim:'Tim Mizan',misi:{1:45,2:50,3:60,4:60}}].concat(
+      db.filter(r=>r.kelas===k).reduce((acc,r)=>{ let t=acc.find(x=>x.tim===r.kodeTim); if(!t){t={tim:r.kodeTim,misi:{}};acc.push(t);} t.misi[r.misi]=Math.max(t.misi[r.misi]||0,r.xp); return acc;},[])
+    ).forEach(t=>m[t.tim]=t);
+    return Object.keys(m).sort().map(k=>({tim:k, selesai:Object.keys(m[k].misi).length, xp:Object.values(m[k].misi).reduce((x,y)=>x+y,0)}));
+  };
+  if (fn==='getConfig') return CFG;
+  if (fn==='simpanProgres'){ db.push(a[0]); put(); return papan(a[0].kelas); }
+  if (fn==='simpanRefleksi') return true;
+  if (fn==='getPapanProgres') return papan(a[0]);
+  if (fn==='getRekapGuru'){ if(String(a[0])!=='2026') throw new Error('PIN guru tidak sesuai.'); return {perMisi:[{misi:'1 · Pengamat',jumlah:3,rataSkor:82,rataPercobaan:1.3},{misi:'3 · Analis',jumlah:2,rataSkor:58,rataPercobaan:2.5}], papan:papan(a[1]), refleksi:[{waktu:'—',tim:'Tim Mizan',r1:'Ternyata banyak hewan belum tentu sungai sehat.',r2:'Memilah sampah di rumah.'}]}; }
+}
+
+/* ============================================================
+   UTIL UI
+   ============================================================ */
+const $ = (q) => document.querySelector(q);
+function say(html){ $('#bubble').innerHTML = html; }
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),2200); }
+function openModal(html){ $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function closeModal(){ $('#modal').classList.add('hidden'); }
+function lc(s){ return s.charAt(0).toLowerCase()+s.slice(1); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function shuffle(a){ const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b; }
+
+function hud(){
+  $('#hudTim').textContent = S.tim ? `${S.tim} · ${S.kelas}` : 'Belum masuk';
+  $('#hudXp').textContent = S.xp;
+  $('#xpFill').style.width = Math.min(100, S.xp/MAX_XP*100) + '%';
+  $('#hudRank').textContent = RANKS.filter(r=>S.xp>=r[0]).pop()[1];
+  document.querySelectorAll('.hearts span').forEach((h,i)=>h.classList.toggle('off', i>=S.nyawa));
+  const st = MISI.map(m=>{
+    const done = !!S.done[m.id], now = S.now===m.id;
+    const open = m.id===0 || (S.tim && (m.id===1 || S.done[m.id-1]));
+    return `<button class="step ${done?'done':''} ${now?'now':''}" ${open?'':'disabled'} onclick="go(${m.id})"><span class="n">${done?'✓':m.id||'•'}</span>${m.ikon} ${m.nama}</button>`;
+  }).join('');
+  $('#steps').innerHTML = st;
+  const kini = $('#steps .now'); if (kini) $('#steps').scrollLeft = kini.offsetLeft - 40;
+  const m = MISI[S.now];
+  $('#tpBox').innerHTML = m.tp ? `<b>Tujuan misi:</b> ${m.tp}` : `<b>Topik:</b> Ekosistem perairan & bioindikator (Biologi kelas X, Fase E). Konteks: Sungai Gajah Wong, Yogyakarta.`;
+  const bd = [['Cinta Ilmu','📘','b', S.done[3]],['Cinta Lingkungan','🌿','g', S.done[4]],['Cinta Tanah Air','🇮🇩','', S.done[5]]];
+  $('#badges').innerHTML = bd.map(b=>`<span class="badge ${b[3]?'on '+b[2]:''}">${b[1]} ${b[0]}</span>`).join('');
+}
+function addXp(n){ if(n<=0) return; S.xp += n; toast(`+${n} XP`); hud(); saveLocal(); }
+function loseLife(){
+  S.nyawa = Math.max(0, S.nyawa-1); hud(); saveLocal();
+  if (S.nyawa===0){
+    openModal(`<h2>☕ Istirahat sejenak</h2><p>Nyawa habis bukan berarti kalah. <b>Gagal = belum berhasil.</b> Baca lagi Buku Lapangan, diskusikan dengan tim, lalu coba lagi. Nyawa dipulihkan.</p><div class="row"><button class="btn" onclick="S.nyawa=3;hud();closeModal();openBuku()">Buka Buku Lapangan</button><button class="btn line" onclick="S.nyawa=3;hud();closeModal()">Coba lagi</button></div>`);
+  }
+}
+function finish(id, xp, skor, bukti){
+  S.coba[id] = (S.coba[id]||0) + 1;
+  if (!S.done[id]){ S.done[id] = true; S.skor[id]=skor; addXp(xp); }
+  saveLocal(); hud();
+  kirim('simpanProgres', {kodeTim:S.tim, kelas:S.kelas, misi:id, namaMisi:MISI[id].nama, xp:xp, skor:skor, percobaan:S.coba[id], bukti:bukti});
+}
+function go(id){ S.now = id; S.nyawa = 3; hud(); saveLocal(); render(); $('main').scrollTop = 0; }
+function render(){ const f = [vStart,vM1,vM2,vM3,vM4,vM5,vRefl][S.now]; f(); }
+function nextBtn(id){ return `<button class="btn orange" onclick="go(${id+1})">Lanjut ke Misi ${MISI[id+1].ikon} ${MISI[id+1].nama} →</button>`; }
+
+/* ============================================================
+   LAYAR 0: MULAI
+   ============================================================ */
+function vStart(){
+  const resume = loadLocal();
+  $('#screen').innerHTML = `
+  <div class="card hero">
+    <div>
+      <div class="kicker">Game Biologi · Ekosistem & Bioindikator · Fase E</div>
+      <h1>${esc(CFG.judul)}</h1>
+      <p>Warga di hilir Sungai Gajah Wong mengeluh air sungai keruh dan berbau. Tim kalian ditugasi membaca <b>kesehatan sungai</b> dari hewan-hewan kecil di dasarnya, lalu merancang aksi pemulihan sebagai <b>khalifah</b> yang menjaga <b>mizan</b> (keseimbangan) ciptaan.</p>
+      <label class="f" for="inTim">Kode tim (tanpa nama asli)</label>
+      <input id="inTim" type="text" maxlength="24" placeholder="contoh: Tim Capung" value="${esc(S.tim)}">
+      <label class="f" for="inKelas">Kelas</label>
+      <select id="inKelas">${CFG.kelas.map(k=>`<option ${k===S.kelas?'selected':''}>${esc(k)}</option>`).join('')}</select>
+      <div class="row" style="margin-top:14px">
+        <button class="btn orange" onclick="mulai()">Mulai Misi 🚀</button>
+        ${resume && resume.tim ? `<button class="btn line" onclick="lanjutkan()">Lanjutkan progres ${esc(resume.tim)} (${resume.xp} XP)</button>`:''}
+      </div>
+      <div class="mapmini">${MISI.slice(1,6).map(m=>`<div><b>${m.ikon}</b>${m.id}. ${m.nama}<br><span class="muted">${m.xp} XP</span></div>`).join('')}</div>
+    </div>
+    <div class="art" aria-hidden="true">🏞️<br>🦟🐛🪲<br>🧕</div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>Aturan main</h2>
+    <div class="qgrid">
+      <div class="q">⭐ <b>XP untuk bukti belajar.</b> Benar pada percobaan pertama mendapat XP penuh.</div>
+      <div class="q">💚 <b>Tiga nyawa per misi.</b> Habis? Istirahat, baca Buku Lapangan, lalu coba lagi.</div>
+      <div class="q">🤝 <b>Papan progres tim, bukan peringkat.</b> Semua tim bisa sampai garis akhir.</div>
+    </div>
+  </div>`;
+  say(`Assalamu'alaikum! Aku <b>Kak Aisyah</b>. Tuliskan <b>kode tim</b> (bukan nama asli), pilih kelas, lalu kita mulai menyelidiki sungai.`);
+}
+function mulai(){
+  const t = $('#inTim').value.trim(); if(!t){ toast('Isi kode tim dulu'); return; }
+  const k = $('#inKelas').value;
+  if (S.tim && S.tim!==t) S = freshState();
+  S.tim = t; S.kelas = k; saveLocal(); go(1);
+}
+function lanjutkan(){ S = Object.assign(freshState(), loadLocal()); go(S.now||1); }
+
+/* ============================================================
+   MISI 1: PENGAMAT (mengelompokkan berdasarkan adaptasi)
+   ============================================================ */
+let pick = null;
+function vM1(){
+  const m = S.m1; if(!m.place) { m.place = {}; m.order = shuffle(ORG.map(o=>o.id)); m.first = null; }
+  const card = (o) => { const ok = m.lock && m.lock[o.id];
+    return `<div class="org ${pick===o.id?'sel':''} ${ok?'ok':''}" draggable="${!ok}" data-id="${o.id}" onclick="pickOrg('${o.id}')" ondragstart="event.dataTransfer.setData('text',this.dataset.id)">
+      <div class="em">${o.em}</div><div><b>${o.nama}</b><small>${o.ciri}</small>${pick===o.id?`<div class="pilihHP">${[["s","Sensitif"],["m","Sedang"],["t","Toleran"]].map(x=>`<button onclick="event.stopPropagation();dropTo('${x[0]}','${o.id}')">${x[1]}</button>`).join("")}</div>`:""}</div></div>`; };
+  const inPool = m.order.filter(id=>!m.place[id]).map(id=>card(ORG.find(o=>o.id===id))).join('');
+  const bins = Object.keys(BINS).map(k=>`<div class="bin ${k}" onclick="dropTo('${k}')" ondragover="event.preventDefault();this.classList.add('hot')" ondragleave="this.classList.remove('hot')" ondrop="event.preventDefault();this.classList.remove('hot');dropTo('${k}',event.dataTransfer.getData('text'))">
+      <h3>${BINS[k]}</h3>${m.order.filter(id=>m.place[id]===k).map(id=>card(ORG.find(o=>o.id===id))).join('')}</div>`).join('');
+  $('#screen').innerHTML = `<div class="card">
+    <div class="kicker">Misi 1 · Pengamat · C4 mengelompokkan berdasarkan bukti ciri</div>
+    <h1>🔎 Siapa Peka, Siapa Tahan?</h1>
+    <p>Baca ciri setiap hewan. Kelompokkan berdasarkan <b>adaptasi pernapasannya</b>: hewan yang sangat bergantung pada oksigen terlarut tinggi akan cepat hilang saat sungai tercemar. <span class="muted">Klik kartu lalu klik kotak, atau seret kartu.</span></p>
+    <div class="pool" ondragover="event.preventDefault()" ondrop="event.preventDefault();dropTo(null,event.dataTransfer.getData('text'))">${inPool || '<span class="muted small">Semua kartu sudah ditempatkan. Tekan Periksa.</span>'}</div>
+    <div class="bins">${bins}</div>
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="cekM1()" ${Object.keys(m.place).length<ORG.length?'disabled':''}>Periksa pengelompokan</button>
+      <span class="muted small">${Object.keys(m.place).length}/${ORG.length} kartu ditempatkan</span>
+      ${S.done[1]?nextBtn(1):''}</div>
+    <div id="fb1"></div></div>`;
+  if(!S.done[1]) say(`Perhatikan kata kunci seperti <b>insang halus</b>, <b>udara dari permukaan</b>, atau <b>hemoglobin</b>. Itu petunjuk seberapa tahan hewan pada oksigen rendah.`);
+}
+function pickOrg(id){ if(S.m1.lock && S.m1.lock[id]) return; pick = (pick===id?null:id); vM1(); }
+function dropTo(k, id){ id = id || pick; if(!id || (S.m1.lock && S.m1.lock[id])) return; if(k) S.m1.place[id]=k; else delete S.m1.place[id]; pick=null; saveLocal(); vM1(); }
+function cekM1(){
+  const m = S.m1; m.lock = m.lock || {};
+  let benar = 0, salah = [];
+  ORG.forEach(o=>{ if(m.place[o.id]===o.kat){ benar++; m.lock[o.id]=true; } else { salah.push(o); delete m.place[o.id]; } });
+  if (m.first===null) m.first = benar;
+  if (salah.length){
+    loseLife(); vM1();
+    $('#fb1').innerHTML = `<div class="fb no">✗ ${salah.length} kartu belum tepat dan dikembalikan ke atas. Petunjuk: <i>${salah[0].nama}</i> → ${salah[0].ciri}</div>`;
+    say(`Belum apa-apa! Kartu yang benar sudah terkunci hijau. Coba pikirkan: kalau oksigen turun, hewan mana yang <b>punya cara cadangan</b> untuk bernapas?`);
+  } else {
+    const xp = Math.round(50 * m.first / ORG.length) || 10;
+    finish(1, xp, Math.round(m.first/ORG.length*100), `benar percobaan pertama ${m.first}/10`);
+    vM1();
+    $('#fb1').innerHTML = `<div class="fb ok">✓ Tepat semua! Hewan berinsang halus (lalat sehari, Trichoptera, lalat batu) butuh oksigen tinggi; hewan dengan hemoglobin atau udara permukaan (Chironomus, Tubifex, siput) tahan oksigen rendah. Inilah dasar <b>bioindikator</b>.</div>`;
+    say(`MasyaAllah, setiap makhluk diciptakan dengan <b>ukuran dan adaptasinya</b> masing-masing. Sekarang mari ke sungai untuk sampling!`);
+  }
+}
+
+/* ============================================================
+   MISI 2: PENELITI (sampling & olah data)
+   ============================================================ */
+function riverSVG(){
+  return `<svg class="river" viewBox="0 0 1000 230" role="img" aria-label="Peta sungai dari hulu ke hilir">
+    <defs><linearGradient id="rv" x1="0" x2="1"><stop offset="0" stop-color="#7EC8E3"/><stop offset=".55" stop-color="#9DB7A8"/><stop offset="1" stop-color="#9C8A62"/></linearGradient></defs>
+    <rect width="1000" height="230" fill="#E4F0E6"/>
+    <path d="M0,120 C150,70 260,170 420,120 S700,70 1000,140 L1000,190 C760,130 640,180 430,175 S160,130 0,170 Z" fill="url(#rv)"/>
+    <g font-size="26"><text x="40" y="60">🌳</text><text x="120" y="45">🌳</text><text x="220" y="70">🌿</text><text x="300" y="215">🌳</text><text x="80" y="215">🪨</text></g>
+    <g font-size="24"><text x="640" y="60">🏘️</text><text x="720" y="50">🏘️</text><text x="820" y="62">🏘️</text><text x="900" y="50">🏘️</text><text x="760" y="215">🛍️</text><text x="860" y="205">🥤</text></g>
+    <path d="M770,80 L790,128" stroke="#7a6a4a" stroke-width="5" stroke-dasharray="6 5"/>
+    <g><circle cx="170" cy="135" r="22" fill="#fff" stroke="#519061" stroke-width="4"/><text x="170" y="143" text-anchor="middle" font-size="22" font-weight="700" fill="#2F5652">A</text></g>
+    <g><circle cx="820" cy="152" r="22" fill="#fff" stroke="#C2454D" stroke-width="4"/><text x="820" y="160" text-anchor="middle" font-size="22" font-weight="700" fill="#2F5652">B</text></g>
+    <text x="20" y="28" font-size="16" fill="#2F5652" font-weight="700">HULU · permukiman jarang</text>
+    <text x="980" y="28" font-size="16" fill="#7C2229" font-weight="700" text-anchor="end">HILIR · padat penduduk</text>
+    <text x="500" y="222" font-size="13" fill="#6B7280" text-anchor="middle">Sungai Gajah Wong (ilustrasi) · arah aliran →</text>
+  </svg>`;
+}
+function sweepCount(site, k){ // pembagian deterministik setiap ayunan jaring
+  const idx = site==='A'?2:3; const n = S.m2.sweep[site];
+  return SAMPEL.map(r=>{ const tot=r[idx]; const per=[Math.ceil(tot/3), Math.ceil((tot-Math.ceil(tot/3))/2)]; per.push(tot-per[0]-per[1]); return [r, per.slice(0,n).reduce((a,b)=>a+b,0)]; });
+}
+function vM2(){
+  const m = S.m2; const full = m.sweep.A===3 && m.sweep.B===3;
+  const site = (s) => { const c = sweepCount(s).filter(x=>x[1]>0);
+    return `<div class="site"><h3>${s==='A'?'🟢 Titik A (hulu)':'🔴 Titik B (hilir)'} <span class="pill">${m.sweep[s]}/3 ayunan</span></h3>
+    <div class="small muted">${s==='A'?'Air jernih, dasar berbatu':'Air keruh, berbau, ada sampah plastik dan saluran rumah tangga'}</div>
+    <div class="catch">${c.map(x=>{const o=ORG.find(o=>o.id===x[0][0]); return Array.from({length:Math.min(x[1],8)},()=>`<span title="${o.nama}">${o.em}</span>`).join('');}).join('')}</div>
+    <button class="btn ${s==='A'?'':'blue'}" ${m.sweep[s]>=3?'disabled':''} onclick="sweep('${s}')">🥅 Ayunkan jaring (1 menit)</button></div>`; };
+  const rows = SAMPEL.map(r=>{ const a=sweepCount('A').find(x=>x[0]===r)[1], b=sweepCount('B').find(x=>x[0]===r)[1];
+    return `<tr><td>${ORG.find(o=>o.id===r[0]).em} ${r[1]}</td><td class="n">${m.sweep.A?a:'·'}</td><td class="n">${m.sweep.B?b:'·'}</td></tr>`; }).join('');
+  const tot = (s)=>sweepCount(s).reduce((x,y)=>x+y[1],0);
+  const qs = [
+    ['tA','Jumlah taksa (kelompok) di titik A'],['tB','Jumlah taksa (kelompok) di titik B'],
+    ['pA','Persentase individu kelompok sangat sensitif (lalat sehari + Trichoptera) dari seluruh individu di titik A (%)']
+  ];
+  $('#screen').innerHTML = `<div class="card">
+    <div class="kicker">Misi 2 · Peneliti · Keterampilan proses: mengumpulkan & mengolah data</div>
+    <h1>🧪 Sampling Dua Titik</h1>
+    <p>Ayunkan jaring tiga kali (masing-masing 1 menit) di setiap titik dengan cara yang sama, lalu olah datanya.</p>
+    ${riverSVG()}
+    <div class="sites">${site('A')}${site('B')}</div>
+    <table class="data"><tr><th>Kelompok hewan</th><th style="text-align:center">Titik A</th><th style="text-align:center">Titik B</th></tr>${rows}
+      <tr><th>Jumlah individu</th><th style="text-align:center">${tot('A')}</th><th style="text-align:center">${tot('B')}</th></tr></table>
+    <div class="${full?'':'hidden'}" style="margin-top:12px">
+      <div class="fb info ${m.dilepas?'hidden':''}">Sebelum mengolah data: hewan-hewan masih di nampan. <button class="btn" style="margin-left:8px" onclick="lepas()">🔄 Kembalikan semua hewan ke sungai</button></div>
+      <div class="${m.dilepas?'':'hidden'}">
+        <h2>Olah data</h2>
+        <div class="qgrid">${qs.map(q=>`<div class="q"><label class="f" for="${q[0]}">${q[1]}</label><input type="number" id="${q[0]}" value="${m.jawab[q[0]]??''}" ${m.ok&&m.ok[q[0]]?'disabled':''}></div>`).join('')}</div>
+        <div class="row" style="margin-top:10px"><button class="btn" onclick="cekM2()">Periksa hitunganku</button>${S.done[2]?nextBtn(2):''}</div>
+        <div id="fb2"></div>
+      </div>
+    </div></div>`;
+  if(!S.done[2] && !full) say(`Prosedur yang <b>sama</b> di kedua titik membuat data bisa dibandingkan. Itulah kejujuran ilmiah.`);
+}
+function sweep(s){ if(S.m2.sweep[s]<3){ S.m2.sweep[s]++; saveLocal(); vM2(); if(S.m2.sweep.A===3&&S.m2.sweep.B===3) say(`Data lengkap! Eh, hewan-hewannya masih di nampan. Apa yang sebaiknya dilakukan sebelum kita pulang?`); } }
+function lepas(){ S.m2.dilepas = true; saveLocal(); vM2(); say(`Terima kasih sudah mengembalikan mereka ke rumahnya. 🌿 Merawat makhluk lain adalah bagian dari <b>amanah</b>. (Ini tidak diberi poin, cukup jadi kebiasaan baik.)`); }
+function cekM2(){
+  const m = S.m2; m.ok = m.ok||{}; m.tries = (m.tries||0)+1;
+  const key = {tA:[9,0], tB:[3,0], pA:[35,1]};
+  let salah = [];
+  Object.keys(key).forEach(k=>{ if(m.ok[k]) return; const v = Number($('#'+k).value); m.jawab[k]=$('#'+k).value;
+    if($('#'+k).value!=='' && Math.abs(v-key[k][0])<=key[k][1]) m.ok[k]=m.tries; else salah.push(k); });
+  if (salah.length){
+    loseLife(); vM2();
+    const hint = {tA:'Hitung banyaknya <b>kelompok</b> yang ditemukan di A (bukan jumlah individunya).', tB:'Di B, kelompok mana saja yang jumlahnya lebih dari 0?', pA:'(lalat sehari + Trichoptera) ÷ jumlah individu A × 100%.'};
+    $('#fb2').innerHTML = `<div class="fb no">✗ Masih ada yang belum tepat. ${hint[salah[0]]}</div>`;
+  } else {
+    const xp = 20 + Object.values(m.ok).reduce((a,t)=>a+(t===1?10:5),0);
+    finish(2, xp, Math.round(Object.values(m.ok).filter(t=>t===1).length/3*100), `taksa A=9, B=3, %sensitif A=35; percobaan ${m.tries}`);
+    vM2();
+    $('#fb2').innerHTML = `<div class="fb ok">✓ Tepat! Titik A: 9 taksa, 35% individunya kelompok sangat sensitif. Titik B: hanya 3 taksa, <b>tanpa</b> kelompok sensitif, padahal jumlah individunya lebih banyak (69 vs 54). Apa artinya? Kita analisis di Misi 3.</div>`;
+    say(`Data sudah di tangan. Hati-hati dengan jebakan berpikir: <b>banyak hewan belum tentu sungai sehat</b>.`);
+  }
+}
+
+/* ============================================================
+   MISI 3: ANALIS (soal HOTS berstimulus data)
+   ============================================================ */
+const SOAL = [
+  {tipe:'pg', level:'C5 · Mengevaluasi', xp:20,
+   q:'Raka menyimpulkan titik B lebih sehat daripada titik A karena jumlah hewan di titik B lebih banyak. Penilaian yang paling tepat terhadap kesimpulan Raka adalah …',
+   o:[['Tepat, karena jumlah individu yang lebih banyak menunjukkan makanan yang melimpah.',0,'Ini miskonsepsi “banyak individu = sehat”. Komposisi kelompoknya diabaikan.'],
+      ['Tepat, karena Tubifex dan Chironomus menandakan sungai yang subur.',0,'Mereka melimpah justru karena bahan organik tinggi dan oksigen rendah.'],
+      ['Tidak tepat, karena titik B kehilangan semua kelompok sensitif dan didominasi kelompok yang sangat toleran.',1,'Kesehatan ekosistem dilihat dari keanekaragaman dan kepekaan kelompok, bukan jumlah individu.'],
+      ['Tidak tepat, karena air keruh pasti tidak dapat dihuni hewan apa pun.',0,'Bertentangan dengan data: ada 69 individu di titik B.'],
+      ['Belum dapat dinilai, karena kesehatan sungai hanya dapat ditentukan dari uji kimia.',0,'Bioindikator adalah bukti biologis yang sah dan saling melengkapi dengan uji kimia.']]},
+  {tipe:'bs', level:'C4 · Menganalisis', xp:20,
+   q:'Tentukan apakah setiap pernyataan <b>didukung</b> atau <b>tidak didukung</b> oleh data sampling.',
+   o:[['Kelompok yang sangat sensitif hanya ditemukan di titik A.',1],['Kenaikan jumlah Tubifex di titik B menunjukkan kualitas air yang membaik.',0],
+      ['Keanekaragaman taksa di titik A lebih tinggi daripada di titik B.',1],['Siput air sama sekali tidak terpengaruh oleh perbedaan kondisi kedua titik.',0]],
+   ex:'Pernyataan 2 keliru karena Tubifex melimpah di air kaya bahan organik. Pernyataan 4 tidak didukung: jumlah siput turun (4 → 3), data tidak cukup untuk menyatakan “sama sekali tidak terpengaruh”.'},
+  {tipe:'jodoh', level:'C4 · Menganalisis', xp:20,
+   q:'Pasangkan setiap temuan dengan kesimpulan yang paling sesuai.',
+   o:[['Nimfa lalat sehari dan larva Trichoptera hanya ada di titik A','Oksigen terlarut di titik A masih tinggi'],
+      ['Larva Chironomus merah melimpah di titik B','Terjadi pengayaan bahan organik di titik B'],
+      ['Jumlah taksa turun dari 9 menjadi 3','Keanekaragaman komunitas menurun']],
+   pengecoh:['Suhu air di titik B pasti lebih rendah','Sungai di titik B sudah pulih']}
+];
+function vM3(){
+  const m = S.m3; const i = m.i; const s = SOAL[i];
+  const navs = SOAL.map((x,j)=>`<span class="${m.hasil[j]!=null?'done':(j===i?'on':'')}"></span>`).join('');
+  let body = '';
+  if (s.tipe==='pg'){
+    m.ordPg = m.ordPg || shuffle(s.o.map((_,j)=>j));
+    body = m.ordPg.map(j=>`<button class="opt ${m.pilih===j?'sel':''}" onclick="S.m3.pilih=${j};vM3()">${s.o[j][0]}</button>`).join('');
+  } else if (s.tipe==='bs'){
+    m.bs = m.bs || {};
+    body = `<table class="bs"><tr><th>Pernyataan</th><th style="width:220px">Keputusan</th></tr>${s.o.map((o,j)=>`<tr><td>${j+1}. ${o[0]}</td><td><div class="seg"><button class="${m.bs[j]===1?'on':''}" onclick="S.m3.bs[${j}]=1;vM3()">Didukung</button><button class="${m.bs[j]===0?'on':''}" onclick="S.m3.bs[${j}]=0;vM3()">Tidak didukung</button></div></td></tr>`).join('')}</table>`;
+  } else {
+    m.jd = m.jd || {}; m.ordJ = m.ordJ || shuffle(s.o.map(o=>o[1]).concat(s.pengecoh));
+    body = `<table class="bs">${s.o.map((o,j)=>`<tr><td style="width:48%">${j+1}. ${o[0]}</td><td><select onchange="S.m3.jd[${j}]=this.value"><option value="">— pilih kesimpulan —</option>${m.ordJ.map(k=>`<option ${m.jd[j]===k?'selected':''}>${k}</option>`).join('')}</select></td></tr>`).join('')}</table>`;
+  }
+  $('#screen').innerHTML = `<div class="card">
+    <div class="kicker">Misi 3 · Analis · Soal ${i+1} dari ${SOAL.length} · ${s.level}</div>
+    <div class="qnav">${navs}</div>
+    <h1>📈 Membaca Pesan dari Data</h1>
+    <details class="small" style="margin:6px 0 10px" ${i===0?'open':''}><summary><b>Lihat data sampling</b></summary>
+      <table class="data"><tr><th>Kelompok</th><th>A (hulu)</th><th>B (hilir)</th></tr>${SAMPEL.map(r=>`<tr><td>${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td></tr>`).join('')}<tr><th>Jumlah taksa / individu</th><th>9 / 54</th><th>3 / 69</th></tr></table></details>
+    <p style="font-size:1.05em"><b>${s.q}</b></p>
+    ${body}
+    <div class="row" style="margin-top:10px"><button class="btn" onclick="cekM3()" ${m.hasil[i]!=null?'disabled':''}>Kirim jawaban</button>
+      ${m.hasil[i]!=null && i<SOAL.length-1 ? `<button class="btn line" onclick="S.m3.i++;S.m3.pilih=null;S.m3.tries=0;S.m3.fb='';vM3()">Soal berikutnya →</button>`:''}
+      ${S.done[3]?nextBtn(3):''}</div>
+    <div id="fb3">${m.fb||''}</div></div>`;
+  if(!S.done[3]) say(i===0?`Tutup dulu datanya, lalu coba jawab. Bisa? Tidak, kan? Itu tandanya soal ini <b>berbasis data</b>, bukan hafalan.`:`Bacalah setiap pernyataan, lalu <b>cari buktinya</b> di tabel.`);
+}
+function cekM3(){
+  const m = S.m3, i = m.i, s = SOAL[i]; m.tries = (m.tries||0)+1;
+  let benar = false, msg = '', partial = 0;
+  if (s.tipe==='pg'){
+    if (m.pilih==null){ toast('Pilih salah satu jawaban'); m.tries--; return; }
+    benar = s.o[m.pilih][1]===1; msg = s.o[m.pilih][2];
+  } else if (s.tipe==='bs'){
+    if (Object.keys(m.bs).length<s.o.length){ toast('Putuskan semua pernyataan'); m.tries--; return; }
+    partial = s.o.filter((o,j)=>m.bs[j]===o[1]).length; benar = partial===s.o.length; msg = `${partial} dari ${s.o.length} keputusan tepat. ${benar?s.ex:''}`;
+  } else {
+    if (Object.keys(m.jd).filter(k=>m.jd[k]).length<s.o.length){ toast('Lengkapi semua pasangan'); m.tries--; return; }
+    partial = s.o.filter((o,j)=>m.jd[j]===o[1]).length; benar = partial===s.o.length; msg = `${partial} dari ${s.o.length} pasangan tepat.`;
+  }
+  if (benar){
+    const xp = m.tries===1 ? s.xp : Math.round(s.xp/2);
+    m.hasil[i] = xp; m.fb = `<div class="fb ok">✓ ${msg} <b>+${xp} XP</b></div>`;
+  } else {
+    loseLife();
+    m.fb = `<div class="fb no">✗ ${msg} Coba telaah lagi datanya. ${m.tries>=2 && s.tipe==='pg' ? 'Petunjuk: bandingkan <b>jenis</b> kelompok di A dan B, bukan totalnya.':''}</div>`;
+  }
+  if (Object.keys(m.hasil).length===SOAL.length && !S.done[3]){
+    const tot = Object.values(m.hasil).reduce((a,b)=>a+b,0);
+    finish(3, tot, Math.round(tot/60*100), `XP soal: ${Object.values(m.hasil).join(',')}`);
+    say(`Kesimpulan tim kalian kuat karena <b>berpijak pada data</b>. Itulah <b>Cinta Ilmu</b>: tabayyun sebelum menyimpulkan. 📘`);
+  }
+  vM3();
+}
+
+/* ============================================================
+   MISI 4: KHALIFAH (simulasi aksi pemulihan)
+   ============================================================ */
+function simulasi(plan){
+  const has = (id)=>plan.includes(id);
+  let O=80, P=70, H=25, W=20, T=0; const out=[];
+  if (has('a5')) W += 40; if (has('a8')) T = 60;
+  const f = () => 0.4 + 0.6*Math.min(W,100)/100;
+  const skor = () => Math.max(0, Math.min(100, 100 - 0.55*O - 0.25*P + 0.3*H - 0.8*T));
+  const racun = has('a8'); // kaporit membunuh hewan sungai tanpa memilih; pemulihan komunitas jauh lebih lambat
+  const taksa = (s) => Math.round(3 + 7*Math.max(0, Math.min(1, (s-46)/39)) * (racun?0.35:1));
+  out.push({b:0, s:skor(), t:3});
+  for (let b=1;b<=6;b++){
+    O += 2; if (has('a2')) O -= 4*f(); if (has('a3')) O -= 7*(0.7+0.3*f()); if (has('a7')) O += 2;
+    if (has('a1')) P -= 8*f(); else P += 3; if (has('a6') && b===1) P -= 25;
+    if (has('a4')) H = Math.min(80, H+6);
+    T = Math.max(0, T-10);
+    O=Math.max(5,Math.min(100,O)); P=Math.max(0,Math.min(100,P));
+    const s = skor(); out.push({b, s, t:taksa(s), O, P, H, W});
+  }
+  const akhir = out[6]; akhir.sensitif = akhir.s >= 72 && !has('a8');
+  return {bulan:out, akhir, O, P, H, W};
+}
+function vM4(){
+  const used = S.plan.reduce((a,id)=>a+AKSI.find(x=>x.id===id).cost,0), sisa = BUDGET-used;
+  const r = S.m4.last;
+  $('#screen').innerHTML = `<div class="card">
+    <div class="kicker">Misi 4 · Khalifah · C6 merancang & menguji solusi</div>
+    <h1>🌱 Rencana Pemulihan Titik B</h1>
+    <p>Kalian punya <b>${BUDGET} poin aksi</b> (tenaga, waktu, dan dana warga) untuk satu semester. Pilih aksi, lalu jalankan simulasi 6 bulan. Target: <b>≥ ${CFG.targetTaksa} taksa</b> dan <b>kelompok sensitif kembali</b>.</p>
+    <div class="row" style="margin:8px 0"><span class="pill">Sisa poin: ${sisa}</span><div class="budget">${Array.from({length:BUDGET},(_,i)=>`<i class="${i<used?'used':''}"></i>`).join('')}</div></div>
+    <div class="acts">${AKSI.map(a=>{const on=S.plan.includes(a.id); return `<button class="act ${on?'on':''}" onclick="toggleAksi('${a.id}')" ${!on&&a.cost>sisa?'disabled style="opacity:.5"':''}>
+      <div class="top"><span class="em">${a.em}</span><span class="cost">${a.cost} poin</span></div><b>${a.nama}</b><small>${a.ket}</small></button>`;}).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="btn orange" onclick="jalankan()" ${S.plan.length?'':'disabled'}>▶ Jalankan simulasi 6 bulan</button>
+      <button class="btn line" onclick="S.plan=[];vM4()">Atur ulang</button>${S.done[4]?nextBtn(4):''}</div>
+    <div class="simwrap">
+      <div>${chartSVG(r?r.bulan:null)}</div>
+      <div id="simInfo">${r?simInfo(r):'<p class="muted small">Grafik jumlah taksa per bulan akan muncul di sini. Garis jingga = target.</p>'}</div>
+    </div>
+    <div id="fb4">${S.m4.fb||''}</div></div>`;
+  if(!S.done[4] && !r) say(`Ingat data Misi 2: titik B didominasi <b>Tubifex</b> dan <b>Chironomus</b>. Apa sumber masalah utamanya? Rencana yang baik menyentuh <b>sumber</b>, bukan hanya gejala.`);
+}
+function toggleAksi(id){ const i=S.plan.indexOf(id); if(i>=0) S.plan.splice(i,1); else S.plan.push(id); saveLocal(); vM4(); }
+function chartSVG(data, upto){
+  const W=600,H=280,L=46,B=36,T=16,R=14, x=(b)=>L+(W-L-R)*b/6, y=(t)=>H-B-(H-B-T)*t/10;
+  let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik jumlah taksa per bulan">`;
+  for(let t=0;t<=10;t+=2) g+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="#E5E7EB"/><text x="${L-8}" y="${y(t)+4}" font-size="12" text-anchor="end" fill="#6B7280">${t}</text>`;
+  for(let b=0;b<=6;b++) g+=`<text x="${x(b)}" y="${H-B+18}" font-size="12" text-anchor="middle" fill="#6B7280">${b===0?'awal':'bln '+b}</text>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${y(CFG.targetTaksa)}" y2="${y(CFG.targetTaksa)}" stroke="#E38626" stroke-width="2" stroke-dasharray="6 5"/><text x="${W-R}" y="${y(CFG.targetTaksa)-6}" font-size="12" text-anchor="end" fill="#E38626" font-weight="700">target ${CFG.targetTaksa} taksa</text>`;
+  g+=`<text x="14" y="${(H-B)/2}" font-size="12" fill="#6B7280" transform="rotate(-90 14 ${(H-B)/2})" text-anchor="middle">jumlah taksa</text>`;
+  if (data){
+    const d = data.slice(0, upto==null?7:upto+1);
+    g+=`<polyline fill="none" stroke="#547D79" stroke-width="3.5" points="${d.map(p=>x(p.b)+','+y(p.t)).join(' ')}"/>`;
+    d.forEach(p=>g+=`<circle cx="${x(p.b)}" cy="${y(p.t)}" r="6" fill="${p.s>=72?'#519061':'#fff'}" stroke="#547D79" stroke-width="3"/><text x="${x(p.b)}" y="${y(p.t)-11}" font-size="12" text-anchor="middle" fill="#2F5652" font-weight="700">${p.t}</text>`);
+  }
+  return g+`</svg><div class="small muted">Titik hijau = kelompok sensitif mulai kembali.</div>`;
+}
+function simInfo(r){
+  const bar=(v,c)=>`<div class="meter"><i style="width:${Math.round(v)}%;background:${c}"></i></div>`;
+  return `<div class="kv"><span>🟤 Bahan organik</span>${bar(r.O,'#9C6B3A')}<b>${Math.round(r.O)}</b>
+    <span>🥤 Sampah plastik</span>${bar(r.P,'#C2454D')}<b>${Math.round(r.P)}</b>
+    <span>🌳 Habitat tepi</span>${bar(r.H,'#519061')}<b>${Math.round(r.H)}</b>
+    <span>🤝 Keterlibatan warga</span>${bar(r.W,'#4758A6')}<b>${Math.round(r.W)}</b>
+    <span>⚖️ Indeks mizan sungai</span>${bar(r.akhir.s,'#547D79')}<b>${Math.round(r.akhir.s)}</b></div>`;
+}
+function jalankan(){
+  const r = simulasi(S.plan); S.m4.last = null; S.m4.fb=''; S.m4.tries=(S.m4.tries||0)+1;
+  let b = 0; vM4();
+  const sw = document.querySelector('.simwrap'); if (sw) sw.scrollIntoView({behavior:'smooth', block:'center'});
+  const tick = () => { const el = document.querySelector('.simwrap > div'); if(!el) return; el.innerHTML = chartSVG(r.bulan, b); if (b<6){ b++; setTimeout(tick, 380); } else selesaiSim(r); };
+  tick();
+}
+function selesaiSim(r){
+  S.m4.last = r; const a = r.akhir, has=(id)=>S.plan.includes(id);
+  const catatan = [];
+  if (has('a8')) catatan.push('🧴 <b>Kaporit</b> membunuh mikroorganisme dan hewan sungai tanpa memilih. Air tampak jernih, tetapi ekosistemnya rusak: ini melanggar mizan.');
+  if (has('a7')) catatan.push('🐟 <b>Tebar nila</b> tidak menyentuh sumber pencemaran; nila adalah spesies introduksi yang dapat menggeser spesies asli.');
+  if (!has('a2') && !has('a3')) catatan.push('🟤 Bahan organik dari rumah tangga belum ditangani, padahal dominasi Tubifex dan Chironomus menunjuk ke sana.');
+  if (has('a6') && !has('a1')) catatan.push('🧤 Kerja bakti sekali membuat sungai bersih sesaat, tetapi sampah kembali menumpuk tanpa sistem seperti bank sampah.');
+  if ((has('a1')||has('a2')) && !has('a5')) catatan.push('📣 Aksi berbasis warga bekerja lebih baik bila warga diajak terlibat sejak awal.');
+  const ok = a.t >= CFG.targetTaksa && a.sensitif;
+  if (ok){
+    const xp = S.m4.tries<=2 ? 60 : 40;
+    S.m4.fb = `<div class="fb ok">✓ Berhasil! Setelah 6 bulan ada <b>${a.t} taksa</b> dan kelompok sensitif mulai kembali. Rencana kalian menyeimbangkan pengurangan sumber pencemar, perbaikan habitat, dan keterlibatan warga. ${catatan.length?'<br>Catatan: '+catatan.join(' '):''}</div>`;
+    finish(4, xp, Math.round(a.s), `rencana: ${S.plan.map(id=>AKSI.find(x=>x.id===id).nama).join('; ')} → ${a.t} taksa, indeks ${Math.round(a.s)}`);
+    say(`Inilah peran <b>khalifah</b>: merawat dengan ilmu, bukan sekadar terlihat bersih. 🌿 Siapkan argumen untuk forum warga!`);
+  } else {
+    if (has('a8')||has('a7')) loseLife();
+    S.m4.fb = `<div class="fb no">Belum mencapai target: ${a.t} taksa${a.sensitif?'':', kelompok sensitif belum kembali'}. ${catatan.join(' ') || 'Coba kombinasi lain yang menyentuh sumber masalah.'} <b>Ubah rencana, lalu jalankan lagi.</b></div>`;
+    say(`Simulasi adalah tempat aman untuk gagal. Apa yang ditunjukkan grafik? Aksi mana yang paling menurunkan <b>bahan organik</b>?`);
+  }
+  saveLocal(); vM4();
+}
+
+/* ============================================================
+   MISI 5: MUSYAWARAH (boss stage, klaim–bukti–penalaran)
+   ============================================================ */
+const CER = {
+  klaim:[['Titik B tercemar bahan organik dari limbah rumah tangga sehingga perlu dipulihkan bersama warga.',1],['Titik B sehat karena jumlah hewannya paling banyak.',0],['Sungai rusak hanya karena hujan deras setiap tahun.',0]],
+  bukti:[['Jumlah taksa turun dari 9 (titik A) menjadi 3 (titik B).',1],['Tubifex (41) dan Chironomus (25) mendominasi titik B.',1],['Semua kelompok sangat sensitif hilang di titik B.',1],['Air di titik A terasa lebih dingin saat disentuh.',0],['Jumlah individu di titik B (69) lebih banyak daripada di titik A (54).',0],['Rumah di hilir lebih banyak daripada di hulu.',0]],
+  nalar:[['Hewan toleran memiliki adaptasi seperti hemoglobin untuk oksigen rendah; dominasinya menandakan penguraian bahan organik yang menurunkan oksigen terlarut.',1],['Hewan kecil memang lebih menyukai air kotor daripada air bersih.',0],['Sungai di kota memang selalu kotor sehingga tidak perlu dijelaskan.',0]],
+  indikator:[['Memantau jumlah taksa dan kembalinya nimfa lalat sehari setiap bulan dengan cara sampling yang sama.',1],['Menghitung sampah yang terlihat dari atas jembatan.',0],['Menanyakan pendapat warga tanpa mengambil data.',0]]
+};
+function vM5(){
+  const m = S.m5; m.bukti = m.bukti||[]; m.ord = m.ord || {klaim:shuffle([0,1,2]), bukti:shuffle([0,1,2,3,4,5]), nalar:shuffle([0,1,2]), indikator:shuffle([0,1,2])};
+  const hp = 100 - hitungCER().skor;
+  const grp = (key, judul, multi) => `<div class="card" style="box-shadow:none;border:1.5px solid var(--line)"><h2>${judul}</h2>${m.ord[key].map(j=>{const on = multi? m.bukti.includes(j) : m[key]===j;
+    return `<label class="chk ${on?'on':''}"><input type="${multi?'checkbox':'radio'}" name="${key}" ${on?'checked':''} ${m.kirim?'disabled':''} onchange="pilihCER('${key}',${j},${multi})"> <span>${CER[key][j][0]}</span></label>`;}).join('')}</div>`;
+  const rencana = S.plan.length ? S.plan.map(id=>AKSI.find(x=>x.id===id).nama).join(', ') : '(rencana Misi 4)';
+  $('#screen').innerHTML = `<div class="card">
+    <div class="kicker">Misi 5 · Boss stage · Klaim–Bukti–Penalaran</div>
+    <h1>🏛️ Musyawarah di Balai RW</h1>
+    <div class="boss"><span class="em">🗣️</span><div class="hp"><b>Keraguan forum warga</b><div class="meter" style="margin-top:6px"><i style="width:${m.kirim?hp:100}%"></i></div></div><b>${m.kirim?hp:100}%</b></div>
+    <p>Warga bertanya: “Apa buktinya sungai kita tercemar, dan apa yang harus kita lakukan?” Susun argumen tim. Pilih <b>1 klaim</b>, <b>tepat 2 bukti</b>, <b>1 penalaran</b>, dan <b>1 indikator keberhasilan</b>.</p>
+    <div class="cer">${grp('klaim','1 · Klaim')}${grp('bukti','2 · Bukti dari data (pilih 2)',true)}${grp('nalar','3 · Penalaran ilmiah')}${grp('indikator','4 · Indikator keberhasilan')}</div>
+    <h2 style="margin-top:14px">📝 Naskah presentasi tim</h2>
+    <div class="script" id="naskah">${naskah(rencana)}</div>
+    <div class="row" style="margin-top:12px"><button class="btn orange" onclick="kirimCER()" ${m.kirim?'disabled':''}>🎤 Sampaikan di forum</button>
+      ${m.kirim && !S.done[5]?'<button class="btn line" onclick="S.m5.kirim=false;vM5()">Perbaiki argumen</button>':''}${S.done[5]?nextBtn(5):''}</div>
+    <div id="fb5">${m.fb||''}</div></div>`;
+  if(!S.done[5] && !m.kirim) say(`Argumen yang kuat itu <b>jujur pada data</b> dan disampaikan dengan santun. Cinta pada sesama berarti mengajak, bukan menyalahkan.`);
+}
+function pilihCER(key,j,multi){
+  const m=S.m5; if(multi){ const i=m.bukti.indexOf(j); if(i>=0) m.bukti.splice(i,1); else { if(m.bukti.length>=2) m.bukti.shift(); m.bukti.push(j);} } else m[key]=j;
+  saveLocal(); vM5();
+}
+function hitungCER(){
+  const m=S.m5; let skor=0; const det=[];
+  if (m.klaim!=null && CER.klaim[m.klaim][1]) skor+=25; else det.push('klaim');
+  const bk = (m.bukti||[]).filter(j=>CER.bukti[j][1]).length; skor+=bk*15; if(bk<2) det.push('bukti');
+  if (m.nalar!=null && CER.nalar[m.nalar][1]) skor+=25; else det.push('penalaran');
+  if (m.indikator!=null && CER.indikator[m.indikator][1]) skor+=20; else det.push('indikator');
+  return {skor, det};
+}
+function naskah(rencana){
+  const m=S.m5, t=(k)=>m[k]!=null?CER[k][m[k]][0]:'<span class="muted">[pilih]</span>';
+  const b=(m.bukti||[]).map(j=>CER.bukti[j][0]);
+  return `Bapak/Ibu warga, tim kami menyimpulkan: <b>${t('klaim')}</b> Buktinya, ${b[0]?lc(b[0]):'<span class="muted">[bukti 1]</span>'} Selain itu, ${b[1]?lc(b[1]):'<span class="muted">[bukti 2]</span>'} Mengapa demikian? ${t('nalar')} Kami mengusulkan: <b>${esc(rencana)}</b>. Keberhasilannya kita ukur dengan ${m.indikator!=null?lc(CER.indikator[m.indikator][0]):'<span class="muted">[indikator]</span>'} Mari bersama menjaga sungai sebagai amanah.`;
+}
+function kirimCER(){
+  const m=S.m5; if(m.klaim==null||m.nalar==null||m.indikator==null||m.bukti.length<2){ toast('Lengkapi keempat bagian dulu'); return; }
+  m.kirim=true; m.tries=(m.tries||0)+1; const h=hitungCER();
+  const saran = {klaim:'Klaim belum sesuai data.', bukti:'Ada bukti yang tidak relevan atau menyesatkan (misalnya jumlah individu, atau hal yang tidak diukur).', penalaran:'Penalaran belum menjelaskan hubungan adaptasi hewan, oksigen, dan bahan organik.', indikator:'Indikator belum terukur atau tidak memakai data biologis.'};
+  if (h.skor>=85){
+    const xp = Math.round(h.skor*0.8*(m.tries===1?1:0.75));
+    m.fb = `<div class="fb ok">✓ Forum warga yakin! Skor argumen ${h.skor}/100. Warga sepakat membentuk jadwal aksi bersama madrasah. 🇮🇩</div>`;
+    finish(5, xp, h.skor, `CER ${h.skor}/100; percobaan ${m.tries}`);
+    say(`Kalian menyampaikan kebenaran dengan data dan santun. Itulah <b>cinta pada sesama dan tanah air</b>. Satu langkah lagi: refleksi.`);
+  } else {
+    loseLife();
+    m.fb = `<div class="fb no">Warga masih ragu (skor ${h.skor}/100). ${h.det.map(d=>saran[d]).join(' ')} Tekan <b>Perbaiki argumen</b>.</div>`;
+  }
+  saveLocal(); vM5();
+}
+
+/* ============================================================
+   REFLEKSI & AKHIR (tidak diberi poin)
+   ============================================================ */
+function vRefl(){
+  if (S.refl) return vAkhir();
+  $('#screen').innerHTML = `<div class="card">
+    <div class="kicker">Refleksi · assessment as learning · tidak diberi poin</div>
+    <h1>💭 Dari Data ke Makna</h1>
+    <div class="fb info"><b>Pintu makna:</b> QS. Ar-Rum [30]: 41 berbicara tentang kerusakan di darat dan laut yang tampak karena perbuatan manusia, agar manusia kembali ke jalan yang benar. <span class="small">Baca terjemahan lengkapnya di Qur'an Kemenag bersama guru.</span></div>
+    <label class="f" for="r1">Data titik B membuat kami berpikir …</label>
+    <textarea id="r1" rows="3" maxlength="600" placeholder="Tuliskan dengan kalimat tim sendiri"></textarea>
+    <label class="f" for="r2">Satu hal yang akan kami lakukan mulai pekan ini …</label>
+    <textarea id="r2" rows="3" maxlength="600" placeholder="Aksi kecil yang nyata dan bisa diukur"></textarea>
+    <div class="row" style="margin-top:12px"><button class="btn orange" onclick="kirimRefl()">Simpan refleksi & lihat hasil</button></div></div>`;
+  say(`Tidak ada jawaban benar atau salah di sini. Yang penting <b>jujur</b> dan <b>bisa dilakukan</b>.`);
+}
+function kirimRefl(){
+  const r1=$('#r1').value.trim(), r2=$('#r2').value.trim(); if(r1.length<10||r2.length<5){ toast('Tulis refleksi sedikit lebih lengkap'); return; }
+  kirim('simpanRefleksi',{kodeTim:S.tim,kelas:S.kelas,r1,r2,totalXp:S.xp});
+  S.refl=true; S.done[6]=true; saveLocal(); hud(); vAkhir();
+}
+function vAkhir(){
+  const rank = RANKS.filter(r=>S.xp>=r[0]).pop()[1];
+  $('#screen').innerHTML = `<div class="card cert">
+    <div class="kicker">Misi selesai · ${esc(S.tim)} · ${esc(S.kelas)}</div>
+    <h1>🏅 ${rank}</h1>
+    <div class="big">${S.xp} / ${MAX_XP} XP</div>
+    <p>Tim kalian telah mengamati, mengukur, menganalisis, merancang, dan menyampaikan rekomendasi untuk memulihkan sungai berdasarkan data.</p>
+    <div class="badges" style="justify-content:center">${[['📘 Cinta Ilmu','b'],['🌿 Cinta Lingkungan','g'],['🇮🇩 Cinta Tanah Air','']].map(b=>`<span class="badge on ${b[1]}">${b[0]}</span>`).join('')}</div>
+    <p class="small muted" style="margin-top:10px">Lencana adalah apresiasi atas bukti belajar, bukan ukuran keimanan atau akhlak.</p>
+    <div class="row noprint" style="justify-content:center;margin-top:12px"><button class="btn" onclick="window.print()">🖨️ Cetak ringkasan</button><button class="btn line" onclick="openPapan()">📊 Papan progres kelas</button><button class="btn line" onclick="if(confirm('Mulai ulang dari awal? Progres di peramban ini akan dihapus.')){S=freshState();saveLocal();go(0)}">↺ Main lagi</button></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Ringkasan bukti belajar</h2>
+    <table class="data"><tr><th>Misi</th><th>Skor</th><th>Percobaan</th></tr>${MISI.slice(1,6).map(m=>`<tr><td>${m.ikon} ${m.id}. ${m.nama}</td><td>${S.skor[m.id]??'–'}${S.skor[m.id]!=null?'%':''}</td><td>${S.coba[m.id]||'–'}</td></tr>`).join('')}</table></div>`;
+  say(`Alhamdulillah, selesai! Ilmu yang kalian peroleh hari ini adalah bekal untuk <b>merawat sungai yang sebenarnya</b>. 💚`);
+}
+
+/* ============================================================
+   MODAL: BUKU LAPANGAN, PAPAN PROGRES, PANEL GURU
+   ============================================================ */
+function openBuku(){
+  openModal(`<div class="kicker">Buku Lapangan · boleh dibuka kapan saja</div><h2>📗 Membaca Sungai dari Hewan Kecil</h2>
+  <p><b>Bioindikator</b> adalah makhluk hidup yang keberadaan, jumlah, atau kondisinya menunjukkan kualitas lingkungan. Makroinvertebrata (hewan tak bertulang belakang yang tampak mata) di dasar sungai cocok karena hidup menetap dan peka terhadap perubahan.</p>
+  <table class="data"><tr><th>Kelompok</th><th>Adaptasi</th><th>Makna jika dominan</th></tr>
+   <tr><td>Sensitif</td><td>Insang halus, butuh O₂ terlarut tinggi</td><td>Air bersih, kaya oksigen</td></tr>
+   <tr><td>Sedang</td><td>Masih bertahan bila O₂ agak berkurang</td><td>Pencemaran ringan</td></tr>
+   <tr><td>Toleran</td><td>Hemoglobin, napas dari udara permukaan, menyerap O₂ lewat kulit</td><td>Bahan organik tinggi, O₂ rendah</td></tr></table>
+  <p><b>Rantai sebab-akibat:</b> limbah rumah tangga → bahan organik naik → bakteri pengurai memakai oksigen → O₂ terlarut turun → kelompok sensitif hilang, kelompok toleran melimpah.</p>
+  <p><b>Rumus:</b> jumlah taksa = banyaknya kelompok yang ditemukan. Persentase kelompok sensitif = (individu kelompok sensitif ÷ seluruh individu) × 100%.</p>
+  <p><b>Ingat:</b> keanekaragaman dan komposisi kelompok lebih penting daripada jumlah individu.</p>
+  <p class="small muted">Pintu makna: QS. Ar-Rahman [55]: 7–9 (neraca/mizan), QS. Ar-Rum [30]: 41 (kerusakan karena ulah manusia), QS. Al-Baqarah [2]: 30 (khalifah). Cek terjemahan di Qur'an Kemenag. Data dalam game bersifat ilustratif.</p>
+  <button class="btn" onclick="closeModal()">Tutup</button>`);
+}
+function openPapan(){
+  if(!S.kelas){ toast('Masuk dengan kode tim dulu'); return; }
+  openModal(`<h2>📊 Papan Progres ${esc(S.kelas)}</h2><p class="muted small">Diurutkan menurut abjad, bukan peringkat. Semua tim bisa sampai garis akhir.</p><div class="board" id="board">Memuat…</div><div style="margin-top:12px"><button class="btn" onclick="closeModal()">Tutup</button></div>`);
+  api('getPapanProgres', S.kelas).then(list=>{
+    $('#board').innerHTML = list.length ? list.map(t=>`<div class="t"><b>${esc(t.tim)}</b><div class="meter"><i style="width:${t.selesai/5*100}%"></i></div><span>${t.selesai}/5 misi</span></div>`).join('') : '<p class="muted">Belum ada data.</p>';
+  }).catch(e=>$('#board').textContent='Gagal memuat: '+e.message);
+}
+function openGuru(){
+  openModal(`<h2>🔐 Panel Guru</h2><p class="small muted">Masukkan PIN dari sheet <b>Pengaturan</b>. ${ONLINE?'':'<b>Mode pratinjau</b> (data contoh, PIN 2026): API_URL di index.html belum diisi dengan benar.'}</p>
+  <div class="row"><input type="password" id="pin" placeholder="PIN guru" autocomplete="off" style="max-width:180px"><select id="gk" style="max-width:160px"><option value="">Semua kelas</option>${CFG.kelas.map(k=>`<option>${esc(k)}</option>`).join('')}</select><button class="btn" onclick="muatGuru()">Tampilkan rekap</button><button class="btn line" onclick="closeModal()">Tutup</button></div><div id="rekap"></div>`);
+}
+function muatGuru(){
+  $('#rekap').innerHTML='<p>Memuat…</p>';
+  api('getRekapGuru', $('#pin').value, $('#gk').value).then(d=>{
+    $('#rekap').innerHTML = `<h2 style="margin-top:12px">Capaian per misi</h2><p class="small muted">Rata-rata skor rendah atau percobaan banyak = konsep yang perlu diajarkan ulang.</p>
+    <table class="data"><tr><th>Misi</th><th>Tim</th><th>Rata-rata skor</th><th>Rata-rata percobaan</th></tr>${d.perMisi.map(r=>`<tr><td>${esc(r.misi)}</td><td>${r.jumlah}</td><td>${r.rataSkor}%</td><td>${r.rataPercobaan}</td></tr>`).join('')||'<tr><td colspan=4>Belum ada data</td></tr>'}</table>
+    <h2 style="margin-top:12px">Refleksi terbaru</h2><table class="data"><tr><th>Waktu</th><th>Tim</th><th>Berpikir…</th><th>Akan melakukan…</th></tr>${d.refleksi.map(r=>`<tr><td>${esc(r.waktu)}</td><td>${esc(r.tim)}</td><td>${esc(r.r1)}</td><td>${esc(r.r2)}</td></tr>`).join('')||'<tr><td colspan=4>Belum ada refleksi</td></tr>'}</table>`;
+  }).catch(e=>$('#rekap').innerHTML=`<div class="fb no">${esc(e.message)}</div>`);
+}
+
+/* ============================================================
+   INISIALISASI
+   ============================================================ */
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+function terapkanConfig(c){
+  CFG = Object.assign(CFG, c||{});
+  $('#judul').textContent = CFG.judul; document.title = CFG.judul;
+  if (CFG.madrasah) $('#subjudul').textContent = CFG.madrasah + ' · Biologi MA · Ekosistem & Bioindikator';
+}
+if (ONLINE) try{ terapkanConfig(JSON.parse(localStorage.getItem('penjaga_config')||'null')); }catch(e){}
+hud(); render(); status();
+api('getConfig').then(c=>{
+  terapkanConfig(c); putus = false; status();
+  try{ if(ONLINE) localStorage.setItem('penjaga_config', JSON.stringify(c)); }catch(e){}
+  if (S.now===0){ // tampilkan daftar kelas terbaru tanpa menghapus yang sudah diketik
+    const t = $('#inTim').value, k = $('#inKelas').value, fokus = document.activeElement && document.activeElement.id;
+    render(); $('#inTim').value = t; if (CFG.kelas.includes(k)) $('#inKelas').value = k;
+    if (fokus==='inTim'||fokus==='inKelas') $('#'+fokus).focus();
+  }
+}).catch(()=>{ putus = true; status(); });
+kirimAntrean();
+</script>
+</body>
+</html>
